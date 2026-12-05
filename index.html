@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GRAZE — 10 персонажей · 10 арен · Чистый микроконтроль</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Full-viewport 60 FPS Live Minimalist Arena -->
+  <canvas id="arena-canvas" aria-label="Интерактивная фоновая арена GRAZE"></canvas>
+
+  <!-- Zero-scroll HUD Shell -->
+  <div class="shell" id="app-shell">
+    <!-- Top Edge-to-Edge Navigation -->
+    <header class="topbar">
+      <button class="brand" id="brand-btn" type="button" aria-label="На главную GRAZE">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">GRAZE</span>
+      </button>
+
+      <nav class="nav" aria-label="Разделы сайта">
+        <button class="nav-btn is-active" data-tab="hub" type="button">
+          <span class="nav-idx">01</span> ГЛАВНАЯ
+        </button>
+        <button class="nav-btn" data-tab="characters" type="button">
+          <span class="nav-idx">02</span> ПЕРСОНАЖИ <span class="nav-count">[10]</span>
+        </button>
+        <button class="nav-btn" data-tab="coop" type="button">
+          <span class="nav-idx">03</span> ОСОБЕННОСТИ &amp; CO-OP
+        </button>
+        <button class="nav-btn" data-tab="changelog" type="button">
+          <span class="nav-idx">04</span> ОБНОВЛЕНИЯ
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="chip-btn" id="sfx-toggle" type="button" aria-pressed="false">
+          SFX: <span id="sfx-state">OFF</span>
+        </button>
+        <button class="version-badge" id="version-badge" type="button" title="Открыть список изменений">
+          <span class="ver-dot"></span>
+          <span id="nav-version">v1.0.0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Zero-Scroll Viewport -->
+    <main class="viewport">
+      <!-- SCREEN 1: HUB -->
+      <section class="view is-active" id="view-hub" data-view="hub" aria-label="Главная">
+        <div class="hub-center">
+          <div class="hub-eyebrow">SURVIVAL MICRO-CONTROL · JAVA 21 · LAN / RADMIN VPN</div>
+          <h1 class="hub-title">GRAZE</h1>
+          <p class="hub-tagline">
+            10 персонажей. 10 арен. Solo &amp; Co-op. Чистый микроконтроль.
+          </p>
+
+          <div class="hub-actions">
+            <div class="magnetic-wrap" id="magnetic-wrap">
+              <a class="btn-download" id="hub-download-btn" href="#" target="_blank" rel="noopener">
+                <span class="btn-download-main">СКАЧАТЬ <span id="dl-version">v1.0.0</span></span>
+                <span class="btn-download-meta" id="dl-meta">Windows x64 · 24.8 MB</span>
+              </a>
+            </div>
+            <button class="btn-ghost" id="whats-new-btn" type="button">Что нового?</button>
+          </div>
+
+          <div class="hub-hint">
+            <span>Удерживай <kbd>Shift</kbd> для точного контроля</span>
+            <span class="sep">·</span>
+            <span>Проходи в миллиметре от шаров</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: CHARACTERS [10] ARCHIVE -->
+      <section class="view" id="view-characters" data-view="characters" aria-label="Архив персонажей">
+        <div class="panel-frame chars-layout">
+          <aside class="chars-sidebar">
+            <div class="section-kicker">АРХИВ-ДОСЬЕ · 10 ГЕРОЕВ</div>
+            <div class="chars-list" id="chars-list" role="tablist" aria-label="Список персонажей"></div>
+            <div class="chars-note">
+              Все 10 персонажей доступны в клиенте игры. На сайте — только базовый шарик.
+            </div>
+          </aside>
+
+          <article class="char-dossier" id="char-dossier">
+            <div class="dossier-top">
+              <div class="dossier-preview-box">
+                <canvas id="hero-preview-canvas" width="220" height="220"></canvas>
+                <div class="preview-caption" id="dossier-code">UNIT 01 / 10</div>
+              </div>
+
+              <div class="dossier-head">
+                <div class="dossier-role" id="dossier-role">МОБИЛЬНОСТЬ / СПИДРАН</div>
+                <h2 class="dossier-name" id="dossier-name">Вектор</h2>
+
+                <div class="stat-bars">
+                  <div class="stat-row">
+                    <div class="stat-meta">
+                      <span>СКОРОСТЬ</span>
+                      <span class="mono" id="stat-speed-val">105%</span>
+                    </div>
+                    <div class="stat-track">
+                      <div class="stat-fill" id="stat-speed-bar"></div>
+                    </div>
+                  </div>
+                  <div class="stat-row">
+                    <div class="stat-meta">
+                      <span>РАЗМЕР ХИТБОКСА</span>
+                      <span class="mono" id="stat-size-val">100%</span>
+                    </div>
+                    <div class="stat-track">
+                      <div class="stat-fill" id="stat-size-bar"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="cd-rule-note">
+                  Правило КД: перезарядка способностей с длительностью начинается строго после её окончания. Без энергии.
+                </div>
+              </div>
+            </div>
+
+            <div class="dossier-abilities">
+              <div class="abil-card">
+                <div class="abil-head">
+                  <span class="abil-key">PASSIVE</span>
+                  <span class="abil-name" id="abil-passive-name">Разгон</span>
+                </div>
+                <p class="abil-desc" id="abil-passive-desc"></p>
+              </div>
+              <div class="abil-card">
+                <div class="abil-head">
+                  <span class="abil-key">Z</span>
+                  <span class="abil-name" id="abil-z-name">Рывок</span>
+                </div>
+                <p class="abil-desc" id="abil-z-desc"></p>
+              </div>
+              <div class="abil-card">
+                <div class="abil-head">
+                  <span class="abil-key">X</span>
+                  <span class="abil-name" id="abil-x-name">Якорь</span>
+                </div>
+                <p class="abil-desc" id="abil-x-desc"></p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: FEATURES & CO-OP (LAN) -->
+      <section class="view" id="view-coop" data-view="coop" aria-label="Особенности и Co-op">
+        <div class="panel-frame coop-layout">
+          <!-- Column 1: 10 Arenas & Voting -->
+          <div class="coop-col">
+            <div class="section-kicker">01 · ЛОКАЦИИ И ГОЛОСОВАНИЕ</div>
+            <h3 class="col-title">10 уникальных арен</h3>
+            <p class="col-lead">
+              Перед матчем лобби попадает в безопасный хаб голосования за 4 случайные карты. При ничьей запускается 3-секундная рулетка.
+            </p>
+            <div class="arena-grid" id="arena-list-grid"></div>
+          </div>
+
+          <!-- Column 2: Progression 1->5 -->
+          <div class="coop-col">
+            <div class="section-kicker">02 · ПРОКАЧКА БЕЗ ЭНЕРГИИ</div>
+            <h3 class="col-title">Линейный рост 1 → 5</h3>
+            <p class="col-lead">
+              Все 4 ветки доступны с 1-й арены. За переход на каждую новую арену выдаётся +1 очко прокачки со строгим анти-дюпом.
+            </p>
+
+            <div class="upgrade-demo" id="upgrade-demo">
+              <div class="upgrade-demo-head">
+                <span>КЛИКНИ ДЛЯ ПРИМЕРА ПРОКАЧКИ</span>
+                <span class="mono" id="demo-pts">ОЧКОВ: 4</span>
+              </div>
+              <div class="upgrade-slots" id="demo-slots"></div>
+              <button class="btn-mini" id="demo-reset-btn" type="button">Сбросить превью</button>
+            </div>
+
+            <ul class="clean-facts">
+              <li>Только чистые кулдауны — никакой шкалы маны.</li>
+              <li>Хардкор без чекпоинтов: в Solo смерть возвращает на Арену 1.</li>
+              <li>В Co-op касание поднимает союзника (1.2с неуязвимости), но очки не дюпаются.</li>
+            </ul>
+          </div>
+
+          <!-- Column 3: Radmin VPN / LAN Guide -->
+          <div class="coop-col">
+            <div class="section-kicker">03 · МУЛЬТИПЛЕЕР</div>
+            <h3 class="col-title">Co-op через Radmin VPN</h3>
+            <p class="col-lead">
+              Авторитетный хост-сервер, синхронизация всех способностей и автоматический поиск по виртуальным интерфейсам.
+            </p>
+
+            <div class="steps-list">
+              <div class="step-item">
+                <div class="step-num">01</div>
+                <div class="step-body">
+                  <div class="step-title">Объединитесь в сеть</div>
+                  <div class="step-desc">Создайте или войдите в общую сеть в Radmin VPN (подсеть <code>26.x.x.x</code>) или локальный Wi-Fi.</div>
+                </div>
+              </div>
+              <div class="step-item">
+                <div class="step-num">02</div>
+                <div class="step-body">
+                  <div class="step-title">Создайте лобби</div>
+                  <div class="step-desc">В игре откройте «Мультиплеер → Создать». Над списком игроков появится ваш Radmin IP — нажмите «Скопировать IP».</div>
+                </div>
+              </div>
+              <div class="step-item">
+                <div class="step-num">03</div>
+                <div class="step-body">
+                  <div class="step-title">Подключите друзей</div>
+                  <div class="step-desc">Друзья увидят комнату в списке LAN автоматически либо нажмут «Вставить» в поле прямого подключения.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: CHANGELOG -->
+      <section class="view" id="view-changelog" data-view="changelog" aria-label="История обновлений">
+        <div class="panel-frame changelog-layout">
+          <div class="changelog-header">
+            <div>
+              <div class="section-kicker">ЖУРНАЛ ОБНОВЛЕНИЙ · VERSION.JSON</div>
+              <h2 class="changelog-title">Актуальная сборка <span class="mono" id="cl-latest-ver">v1.0.0</span></h2>
+              <div class="changelog-meta" id="cl-latest-meta">2026-12-04 · Windows x64 · 24.8 MB</div>
+            </div>
+            <div class="changelog-actions">
+              <a class="btn-solid" id="cl-download-btn" href="#" target="_blank" rel="noopener">СКАЧАТЬ БИЛД</a>
+              <a class="btn-ghost" id="cl-releases-btn" href="#" target="_blank" rel="noopener">GitHub Releases</a>
+            </div>
+          </div>
+
+          <div class="changelog-body">
+            <div class="cl-versions" id="cl-version-list"></div>
+            <div class="cl-details" id="cl-details"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Minimalist Status Bar -->
+    <footer class="bottombar">
+      <div class="hud-telemetry" id="hud-telemetry">
+        <div class="tel-item">
+          <span class="tel-label">TIME</span>
+          <span class="tel-val mono" id="hud-time">00:00.0</span>
+        </div>
+        <div class="tel-sep"></div>
+        <div class="tel-item">
+          <span class="tel-label">GRAZE</span>
+          <span class="tel-val mono" id="hud-graze">0</span>
+        </div>
+        <div class="tel-sep"></div>
+        <div class="tel-item tel-shift" id="hud-shift-ind">
+          <span class="tel-label">SHIFT</span>
+          <span class="tel-val mono" id="hud-shift-val">OFF</span>
+        </div>
+      </div>
+
+      <div class="bottom-right">
+        <button class="chip-btn" id="arena-toggle" type="button" aria-pressed="true">
+          ARENA: <span id="arena-state">ON</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Minimalist Toast (replaces browser alert) -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/arena.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
