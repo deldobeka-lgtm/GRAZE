@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GRAZE — 10 персонажей · 10 арен · Чистый микроконтроль</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --bg: #08080A;
+  --surface: rgba(12, 12, 15, 0.84);
+  --surface-solid: #0C0C0F;
+  --surface-elev: rgba(18, 18, 23, 0.90);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.20);
+  --text: #F2F3F6;
+  --text-dim: #8A8E99;
+  --text-muted: #555966;
+  --accent: #F4F5F8;
+  --accent-ink: #08080A;
+  --danger: #D9535F;
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#arena-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  display: block;
+}
+
+.shell {
+  position: relative;
+  z-index: 2;
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: 60px 1fr 48px;
+  pointer-events: none;
+}
+
+/* TOP BAR */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(8, 8, 10, 0.65);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.22em;
+}
+
+.brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text);
+  background: var(--text);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  padding: 8px 13px;
+  cursor: pointer;
+  transition: color 180ms var(--ease), border-color 180ms var(--ease), background 180ms var(--ease);
+}
+
+.nav-btn:hover {
+  color: var(--text);
+  border-color: var(--line);
+}
+
+.nav-btn.is-active {
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.nav-idx {
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.nav-btn.is-active .nav-idx {
+  color: var(--text-dim);
+}
+
+.nav-count {
+  color: var(--text-muted);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip-btn, .version-badge {
+  background: rgba(12, 12, 15, 0.85);
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 6px 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 180ms var(--ease), color 180ms var(--ease);
+}
+
+.chip-btn:hover, .version-badge:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.chip-btn[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.ver-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6EE7B7;
+}
+
+/* VIEWPORT & ZERO-SCROLL TRANSITIONS */
+.viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 28px;
+  opacity: 0;
+  transform: translateY(14px) scale(0.992);
+  pointer-events: none;
+  transition: opacity 280ms var(--ease), transform 320ms var(--ease);
+}
+
+.view.is-active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* SCREEN 1: HUB */
+.hub-center {
+  text-align: center;
+  max-width: 760px;
+  padding: 36px 42px;
+  pointer-events: auto;
+  background: radial-gradient(circle at center, rgba(8, 8, 10, 0.72) 0%, rgba(8, 8, 10, 0.0) 76%);
+}
+
+.hub-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.hub-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(4.2rem, 11.5vw, 8.6rem);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  color: var(--text);
+  margin-bottom: 18px;
+}
+
+.hub-tagline {
+  font-size: clamp(0.98rem, 1.35vw, 1.15rem);
+  color: var(--text-dim);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  margin-bottom: 34px;
+}
+
+.hub-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+
+.magnetic-wrap {
+  display: inline-block;
+  padding: 10px;
+  margin: -10px;
+}
+
+.btn-download {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 248px;
+  padding: 15px 32px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+  border: 1px solid var(--accent);
+  transition: transform 140ms var(--ease), background 180ms var(--ease), color 180ms var(--ease);
+  will-change: transform;
+}
+
+.btn-download:hover {
+  background: #FFFFFF;
+}
+
+.btn-download-main {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+}
+
+.btn-download-meta {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.68;
+  margin-top: 3px;
+}
+
+.btn-ghost, .btn-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 22px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 180ms var(--ease), background 180ms var(--ease), color 180ms var(--ease);
+}
+
+.btn-ghost {
+  background: rgba(12, 12, 15, 0.78);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.btn-solid {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn-solid:hover {
+  background: #FFFFFF;
+}
+
+.hub-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hub-hint kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sep { opacity: 0.45; }
+
+/* SHARED PANEL FRAME */
+.panel-frame {
+  width: min(1160px, 100%);
+  height: min(620px, calc(100vh - 144px));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.section-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.mono { font-family: var(--font-mono); }
+
+/* SCREEN 2: CHARACTERS DOSSIER */
+.chars-layout {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+}
+
+.chars-sidebar {
+  border-right: 1px solid var(--line);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.chars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.char-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 8px 10px;
+  color: var(--text-dim);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 13px;
+  transition: background 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+.char-item:hover {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+}
+
+.char-item.is-active {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.char-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  width: 18px;
+}
+
+.char-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.char-item-name {
+  font-weight: 500;
+  flex: 1;
+}
+
+.char-item-spd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.chars-note {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.char-dossier {
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  overflow-y: auto;
+}
+
+.dossier-top {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 26px;
+  align-items: center;
+}
+
+.dossier-preview-box {
+  border: 1px solid var(--line);
+  background: #070709;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: 220px;
+}
+
+#hero-preview-canvas {
+  width: 220px;
+  height: 220px;
+  display: block;
+}
+
+.preview-caption {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.dossier-role {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.dossier-name {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 18px;
+}
+
+.stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 5px;
+}
+
+.stat-track {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.stat-fill {
+  height: 100%;
+  background: var(--text);
+  width: 0%;
+  transition: width 300ms var(--ease);
+}
+
+.cd-rule-note {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  border-left: 1px solid var(--line-strong);
+  padding-left: 10px;
+}
+
+.dossier-abilities {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.abil-card {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.015);
+  padding: 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.abil-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.abil-key {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  letter-spacing: 0.06em;
+}
+
+.abil-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.abil-desc {
+  font-size: 12.5px;
+  line-height: 1.52;
+  color: var(--text-dim);
+}
+
+/* SCREEN 3: FEATURES & CO-OP */
+.coop-layout {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.coop-col {
+  padding: 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.coop-col:last-child { border-right: none; }
+
+.col-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.col-lead {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.arena-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.arena-chip {
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.arena-chip-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.arena-chip-meta {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.upgrade-demo {
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.upgrade-demo-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 10px;
+}
+
+.upgrade-slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.up-slot {
+  border: 1px solid var(--line);
+  background: #09090C;
+  padding: 8px 4px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--text);
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+
+.up-slot:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.up-slot-name {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.up-slot-pips {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  margin-top: 4px;
+}
+
+.btn-mini {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.btn-mini:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.clean-facts {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.clean-facts li {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--text-dim);
+  padding-left: 12px;
+  position: relative;
+}
+
+.clean-facts li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  background: var(--text-muted);
+}
+
+.steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.step-item {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.step-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.step-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.step-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.step-desc code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text);
+}
+
+/* SCREEN 4: CHANGELOG */
+.changelog-layout {
+  display: flex;
+  flex-direction: column;
+}
+
+.changelog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 26px;
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.changelog-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.changelog-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.changelog-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.changelog-body {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  flex: 1;
+  min-height: 0;
+}
+
+.cl-versions {
+  border-right: 1px solid var(--line);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.cl-ver-btn {
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: background 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+.cl-ver-btn:hover {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+}
+
+.cl-ver-btn.is-active {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.cl-ver-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cl-ver-date {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.cl-details {
+  padding: 22px 26px;
+  overflow-y: auto;
+}
+
+.cl-detail-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.cl-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cl-item {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.cl-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  padding: 2px 0;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+}
+
+/* BOTTOM BAR */
+.bottombar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  border-top: 1px solid var(--line);
+  background: rgba(8, 8, 10, 0.65);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.hud-telemetry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tel-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+}
+
+.tel-label {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+}
+
+.tel-val {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.tel-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+}
+
+.tel-shift.is-on .tel-val {
+  color: #6EE7B7;
+}
+
+/* TOAST */
+.toast {
+  position: fixed;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background: var(--surface-elev);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 9px 16px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+  transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+}
+
+.toast.is-shown {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* RESPONSIVE ADAPTATION */
+@media (max-width: 960px) {
+  .topbar { padding: 0 14px; }
+  .nav-idx, .nav-count { display: none; }
+  .nav-btn { padding: 7px 8px; font-size: 10px; }
+  .chars-layout { grid-template-columns: 1fr; grid-template-rows: 130px 1fr; }
+  .chars-sidebar { border-right: none; border-bottom: 1px solid var(--line); padding: 10px 12px; }
+  .chars-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .char-item { width: auto; white-space: nowrap; }
+  .chars-note { display: none; }
+  .dossier-top { grid-template-columns: 1fr; }
+  .dossier-preview-box { height: 160px; }
+  #hero-preview-canvas { width: 160px; height: 160px; }
+  .dossier-abilities { grid-template-columns: 1fr; }
+  .coop-layout { grid-template-columns: 1fr; overflow-y: auto; }
+  .coop-col { border-right: none; border-bottom: 1px solid var(--line); overflow-y: visible; }
+  .changelog-body { grid-template-columns: 1fr; }
+  .cl-versions { flex-direction: row; border-right: none; border-bottom: 1px solid var(--line); overflow-x: auto; }
+}
+
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; padding: 8px 12px; gap: 6px; }
+  .shell { grid-template-rows: auto 1fr 44px; }
+  .nav { order: 3; width: 100%; justify-content: space-between; }
+  .bottombar { padding: 0 12px; }
+  .tel-shift { display: none; }
+  .view { padding: 10px 12px; }
+  .panel-frame { height: calc(100vh - 150px); }
+}
+
+</style>
+</head>
+<body>
+  <!-- Full-viewport 60 FPS Live Minimalist Arena -->
+  <canvas id="arena-canvas" aria-label="Интерактивная фоновая арена GRAZE"></canvas>
+
+  <!-- Zero-scroll HUD Shell -->
+  <div class="shell" id="app-shell">
+    <!-- Top Edge-to-Edge Navigation -->
+    <header class="topbar">
+      <button class="brand" id="brand-btn" type="button" aria-label="На главную GRAZE">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">GRAZE</span>
+      </button>
+
+      <nav class="nav" aria-label="Разделы сайта">
+        <button class="nav-btn is-active" data-tab="hub" type="button">
+          <span class="nav-idx">01</span> ГЛАВНАЯ
+        </button>
+        <button class="nav-btn" data-tab="characters" type="button">
+          <span class="nav-idx">02</span> ПЕРСОНАЖИ <span class="nav-count">[10]</span>
+        </button>
+        <button class="nav-btn" data-tab="coop" type="button">
+          <span class="nav-idx">03</span> ОСОБЕННОСТИ &amp; CO-OP
+        </button>
+        <button class="nav-btn" data-tab="changelog" type="button">
+          <span class="nav-idx">04</span> ОБНОВЛЕНИЯ
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="chip-btn" id="sfx-toggle" type="button" aria-pressed="false">
+          SFX: <span id="sfx-state">OFF</span>
+        </button>
+        <button class="version-badge" id="version-badge" type="button" title="Открыть список изменений">
+          <span class="ver-dot"></span>
+          <span id="nav-version">v1.0.0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Zero-Scroll Viewport -->
+    <main class="viewport">
+      <!-- SCREEN 1: HUB -->
+      <section class="view is-active" id="view-hub" data-view="hub" aria-label="Главная">
+        <div class="hub-center">
+          <div class="hub-eyebrow">SURVIVAL MICRO-CONTROL · JAVA 21 · LAN / RADMIN VPN</div>
+          <h1 class="hub-title">GRAZE</h1>
+          <p class="hub-tagline">
+            10 персонажей. 10 арен. Solo &amp; Co-op. Чистый микроконтроль.
+          </p>
+
+          <div class="hub-actions">
+            <div class="magnetic-wrap" id="magnetic-wrap">
+              <a class="btn-download" id="hub-download-btn" href="#" target="_blank" rel="noopener">
+                <span class="btn-download-main">СКАЧАТЬ <span id="dl-version">v1.0.0</span></span>
+                <span class="btn-download-meta" id="dl-meta">Windows x64 · 24.8 MB</span>
+              </a>
+            </div>
+            <button class="btn-ghost" id="whats-new-btn" type="button">Что нового?</button>
+          </div>
+
+          <div class="hub-hint">
+            <span>Удерживай <kbd>Shift</kbd> для точного контроля</span>
+            <span class="sep">·</span>
+            <span>Проходи в миллиметре от шаров</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: CHARACTERS [10] ARCHIVE -->
+      <section class="view" id="view-characters" data-view="characters" aria-label="Архив персонажей">
+        <div class="panel-frame chars-layout">
+          <aside class="chars-sidebar">
+            <div class="section-kicker">АРХИВ-ДОСЬЕ · 10 ГЕРОЕВ</div>
+            <div class="chars-list" id="chars-list" role="tablist" aria-label="Список персонажей"></div>
+            <div class="chars-note">
+              Все 10 персонажей доступны в клиенте игры. На сайте — только базовый шарик.
+            </div>
+          </aside>
+
+          <article class="char-dossier" id="char-dossier">
+            <div class="dossier-top">
+              <div class="dossier-preview-box">
+                <canvas id="hero-preview-canvas" width="220" height="220"></canvas>
+                <div class="preview-caption" id="dossier-code">UNIT 01 / 10</div>
+              </div>
+
+              <div class="dossier-head">
+                <div class="dossier-role" id="dossier-role">МОБИЛЬНОСТЬ / СПИДРАН</div>
+                <h2 class="dossier-name" id="dossier-name">Вектор</h2>
+
+                <div class="stat-bars">
+                  <div class="stat-row">
+                    <div class="stat-meta">
+                      <span>СКОРОСТЬ</span>
+                      <span class="mono" id="stat-speed-val">105%</span>
+                    </div>
+                    <div class="stat-track">
+                      <div class="stat-fill" id="stat-speed-bar"></div>
+                    </div>
+                  </div>
+                  <div class="stat-row">
+                    <div class="stat-meta">
+                      <span>РАЗМЕР ХИТБОКСА</span>
+                      <span class="mono" id="stat-size-val">100%</span>
+                    </div>
+                    <div class="stat-track">
+                      <div class="stat-fill" id="stat-size-bar"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="cd-rule-note">
+                  Правило КД: перезарядка способностей с длительностью начинается строго после её окончания. Без энергии.
+                </div>
+              </div>
+            </div>
+
+            <div class="dossier-abilities">
+              <div class="abil-card">
+                <div class="abil-head">
+                  <span class="abil-key">PASSIVE</span>
+                  <span class="abil-name" id="abil-passive-name">Разгон</span>
+                </div>
+                <p class="abil-desc" id="abil-passive-desc"></p>
+              </div>
+              <div class="abil-card">
+                <div class="abil-head">
+                  <span class="abil-key">Z</span>
+                  <span class="abil-name" id="abil-z-name">Рывок</span>
+                </div>
+                <p class="abil-desc" id="abil-z-desc"></p>
+              </div>
+              <div class="abil-card">
+                <div class="abil-head">
+                  <span class="abil-key">X</span>
+                  <span class="abil-name" id="abil-x-name">Якорь</span>
+                </div>
+                <p class="abil-desc" id="abil-x-desc"></p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: FEATURES & CO-OP (LAN) -->
+      <section class="view" id="view-coop" data-view="coop" aria-label="Особенности и Co-op">
+        <div class="panel-frame coop-layout">
+          <!-- Column 1: 10 Arenas & Voting -->
+          <div class="coop-col">
+            <div class="section-kicker">01 · ЛОКАЦИИ И ГОЛОСОВАНИЕ</div>
+            <h3 class="col-title">10 уникальных арен</h3>
+            <p class="col-lead">
+              Перед матчем лобби попадает в безопасный хаб голосования за 4 случайные карты. При ничьей запускается 3-секундная рулетка.
+            </p>
+            <div class="arena-grid" id="arena-list-grid"></div>
+          </div>
+
+          <!-- Column 2: Progression 1->5 -->
+          <div class="coop-col">
+            <div class="section-kicker">02 · ПРОКАЧКА БЕЗ ЭНЕРГИИ</div>
+            <h3 class="col-title">Линейный рост 1 → 5</h3>
+            <p class="col-lead">
+              Все 4 ветки доступны с 1-й арены. За переход на каждую новую арену выдаётся +1 очко прокачки со строгим анти-дюпом.
+            </p>
+
+            <div class="upgrade-demo" id="upgrade-demo">
+              <div class="upgrade-demo-head">
+                <span>КЛИКНИ ДЛЯ ПРИМЕРА ПРОКАЧКИ</span>
+                <span class="mono" id="demo-pts">ОЧКОВ: 4</span>
+              </div>
+              <div class="upgrade-slots" id="demo-slots"></div>
+              <button class="btn-mini" id="demo-reset-btn" type="button">Сбросить превью</button>
+            </div>
+
+            <ul class="clean-facts">
+              <li>Только чистые кулдауны — никакой шкалы маны.</li>
+              <li>Хардкор без чекпоинтов: в Solo смерть возвращает на Арену 1.</li>
+              <li>В Co-op касание поднимает союзника (1.2с неуязвимости), но очки не дюпаются.</li>
+            </ul>
+          </div>
+
+          <!-- Column 3: Radmin VPN / LAN Guide -->
+          <div class="coop-col">
+            <div class="section-kicker">03 · МУЛЬТИПЛЕЕР</div>
+            <h3 class="col-title">Co-op через Radmin VPN</h3>
+            <p class="col-lead">
+              Авторитетный хост-сервер, синхронизация всех способностей и автоматический поиск по виртуальным интерфейсам.
+            </p>
+
+            <div class="steps-list">
+              <div class="step-item">
+                <div class="step-num">01</div>
+                <div class="step-body">
+                  <div class="step-title">Объединитесь в сеть</div>
+                  <div class="step-desc">Создайте или войдите в общую сеть в Radmin VPN (подсеть <code>26.x.x.x</code>) или локальный Wi-Fi.</div>
+                </div>
+              </div>
+              <div class="step-item">
+                <div class="step-num">02</div>
+                <div class="step-body">
+                  <div class="step-title">Создайте лобби</div>
+                  <div class="step-desc">В игре откройте «Мультиплеер → Создать». Над списком игроков появится ваш Radmin IP — нажмите «Скопировать IP».</div>
+                </div>
+              </div>
+              <div class="step-item">
+                <div class="step-num">03</div>
+                <div class="step-body">
+                  <div class="step-title">Подключите друзей</div>
+                  <div class="step-desc">Друзья увидят комнату в списке LAN автоматически либо нажмут «Вставить» в поле прямого подключения.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: CHANGELOG -->
+      <section class="view" id="view-changelog" data-view="changelog" aria-label="История обновлений">
+        <div class="panel-frame changelog-layout">
+          <div class="changelog-header">
+            <div>
+              <div class="section-kicker">ЖУРНАЛ ОБНОВЛЕНИЙ · VERSION.JSON</div>
+              <h2 class="changelog-title">Актуальная сборка <span class="mono" id="cl-latest-ver">v1.0.0</span></h2>
+              <div class="changelog-meta" id="cl-latest-meta">2026-12-04 · Windows x64 · 24.8 MB</div>
+            </div>
+            <div class="changelog-actions">
+              <a class="btn-solid" id="cl-download-btn" href="#" target="_blank" rel="noopener">СКАЧАТЬ БИЛД</a>
+              <a class="btn-ghost" id="cl-releases-btn" href="#" target="_blank" rel="noopener">GitHub Releases</a>
+            </div>
+          </div>
+
+          <div class="changelog-body">
+            <div class="cl-versions" id="cl-version-list"></div>
+            <div class="cl-details" id="cl-details"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Minimalist Status Bar -->
+    <footer class="bottombar">
+      <div class="hud-telemetry" id="hud-telemetry">
+        <div class="tel-item">
+          <span class="tel-label">TIME</span>
+          <span class="tel-val mono" id="hud-time">00:00.0</span>
+        </div>
+        <div class="tel-sep"></div>
+        <div class="tel-item">
+          <span class="tel-label">GRAZE</span>
+          <span class="tel-val mono" id="hud-graze">0</span>
+        </div>
+        <div class="tel-sep"></div>
+        <div class="tel-item tel-shift" id="hud-shift-ind">
+          <span class="tel-label">SHIFT</span>
+          <span class="tel-val mono" id="hud-shift-val">OFF</span>
+        </div>
+      </div>
+
+      <div class="bottom-right">
+        <button class="chip-btn" id="arena-toggle" type="button" aria-pressed="true">
+          ARENA: <span id="arena-state">ON</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Minimalist Toast (replaces browser alert) -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+// Minimalist Web Audio API Synthesizer (OFF by default, zero external files)
+window.GrazeAudio = (() => {
+  let ctx = null;
+  let enabled = false;
+
+  function ensureContext() {
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) ctx = new AudioCtx();
+    }
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  function tone(freqStart, freqEnd, duration, type, gainPeak) {
+    if (!enabled) return;
+    const ac = ensureContext();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    if (freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  }
+
+  return {
+    isEnabled() { return enabled; },
+    toggle() {
+      enabled = !enabled;
+      if (enabled) {
+        ensureContext();
+        this.playClick();
+      }
+      return enabled;
+    },
+    playClick() {
+      tone(680, 520, 0.032, 'triangle', 0.045);
+    },
+    playTab() {
+      tone(520, 740, 0.042, 'sine', 0.04);
+    },
+    playGraze() {
+      // Dry crisp tactile micro-tick
+      tone(1480, 980, 0.026, 'square', 0.022);
+    },
+    playHit() {
+      tone(180, 72, 0.09, 'triangle', 0.055);
+    }
+  };
+})();
+
+</script>
+  <script>
+// 10 Heroes Registry & Animated Minimalist Circle Preview Renderer
+window.GrazeCharacters = (() => {
+  const HEROES = [
+    {
+      id: 0, code: '01', name: 'Вектор', role: 'Мобильность / Спидран',
+      speed: 105, size: 100, fill: '#E5E7EB', outline: '#FFFFFF', style: 'vector',
+      passive: { name: 'Разгон', desc: 'При непрерывном движении без касания стен скорость плавно растёт до +8% → +20%. При остановке или ударе о стену бонус мгновенно сбрасывается.' },
+      z: { name: 'Рывок', desc: 'Резкий проскок 0.15с сквозь вражеские шары (окончание внутри шара смертельно). Дистанция растёт с уровнем. КД: 5.5 → 3.0с.' },
+      x: { name: 'Якорь', desc: 'Ставит на полу метку на 4.0 → 8.0с. Повторное X мгновенно возвращает на метку и даёт 0.25с неуязвимости. КД: 12.0 → 7.0с.' }
+    },
+    {
+      id: 1, code: '02', name: 'Монолит', role: 'Танк / Защита',
+      speed: 95, size: 105, fill: '#B47B48', outline: '#E6B88A', style: 'monolith',
+      passive: { name: 'Тяжесть', desc: 'Снижает влияние ветра, гравитации, льда и замедления от Cryo-шаров на 25% → 70%.' },
+      z: { name: 'Стазис', desc: 'Замирает на месте и становится неуязвимым на 1.2 → 2.4с, отражая вражеские шары как твёрдая стена. Повторное Z отменяет. КД: 8.0 → 5.0с.' },
+      x: { name: 'Отброс', desc: 'Короткая круговая ударная волна вокруг героя, физически отталкивающая ближайшие шары в стороны. КД: 10.0 → 6.0с.' }
+    },
+    {
+      id: 2, code: '03', name: 'Маяк', role: 'Саппорт / Спасение',
+      speed: 102, size: 95, fill: '#6EE7B7', outline: '#BDF7DE', style: 'beacon',
+      passive: { name: 'Замедление угасания', desc: 'Пока Маяк жив, таймер смерти упавших союзников тикает медленнее на 20% → 55%, а радиус возрождения выше на +30% → +90% (в Solo: +3% → +9% скорости).' },
+      z: { name: 'Купол покоя', desc: 'Статичная стеклянная зона на 2.0 → 3.5с, замедляющая все вражеские шары внутри на 35% → 65%. КД: 10.0 → 6.5с.' },
+      x: { name: 'Трос', desc: 'Только из опасной зоны притягивает ближайшего упавшего тиммейта прямо к себе. Из сейф-зоны или в Solo даёт импульс скорости +25% → +45% на 1.5 → 2.2с. КД: 12.0 → 7.5с.' }
+    },
+    {
+      id: 3, code: '04', name: 'Фантом', role: 'Хай-скилл / Микроконтроль',
+      speed: 100, size: 90, fill: 'rgba(156, 163, 175, 0.28)', outline: '#F8FAFC', style: 'phantom',
+      passive: { name: 'Близкий контакт (Graze)', desc: 'Близкий пролёт мимо шара (внутренний КД 0.4с) без ускорения срезает КД Z и X себе на -0.25 → -0.65с и всей команде на арене на -0.15 → -0.40с.' },
+      z: { name: 'Фаза', desc: 'Нематериальность на 1.0 → 2.5с со свободным проходом сквозь врагов (скорость снижена на -15%). КД: 9.0 → 4.5с.' },
+      x: { name: 'Сдвиг', desc: 'Мгновенный короткий телепорт в сторону движения или курсора сквозь шары и внутренние стены лабиринта. КД: 9.0 → 5.5с.' }
+    },
+    {
+      id: 4, code: '05', name: 'Призма', role: 'Контроль / Зонирование',
+      speed: 100, size: 100, fill: '#7DD3FC', outline: '#D6F2FF', style: 'prism',
+      passive: { name: 'Преломление', desc: 'Каждый вражеский шар, отскочивший от барьера или щита Призмы, замедляется на 15% → 40% на 2.0с.' },
+      z: { name: 'Хрупкий барьер', desc: 'Ставит поперёк движения короткую стеклянную стену (1 → 3 удара шаров). Игроки проходят свободно, шары рикошетят. КД: 8.0 → 4.5с.' },
+      x: { name: 'Отражение', desc: 'Запускает вперёд движущийся стеклянный щит на 1.0 → 1.5с, сдувающий шары и пробивающий узкий коридор. КД: 11.0 → 6.5с.' }
+    },
+    {
+      id: 5, code: '06', name: 'Атом', role: 'Микроконтроль / Размеры',
+      speed: 100, size: 90, fill: '#3B5998', outline: '#94B8F8', style: 'atom',
+      passive: { name: 'Сжатие', desc: 'Пока зажата клавиша замедления (Shift), визуальный размер и хитбокс Атома дополнительно уменьшаются на -4% → -9%.' },
+      z: { name: 'Микроформа', desc: 'Уменьшает размер и хитбокс Атома на -40% на 4.0 → 10.0с при сохранении полной скорости движения. КД: 14.0 → 6.0с (строго после окончания).' },
+      x: { name: 'Деформация', desc: 'Круговой импульс, сжимающий ближайшие вражеские шары и их реальные хитбоксы на -25% → -45% на 3.0 → 5.0с. КД: 12.0 → 7.0с.' }
+    },
+    {
+      id: 6, code: '07', name: 'Импульс', role: 'Прорыв / Отключение шаров',
+      speed: 100, size: 100, fill: '#A78BFA', outline: '#DDD1FF', style: 'impulse',
+      passive: { name: 'Остаточный заряд', desc: 'Вражеские шары, попавшие под Z или X Импульса, после окончания эффекта ещё 1.5с замедлены на 10% → 25%.' },
+      z: { name: 'Пробой', desc: 'Выпускает вперёд быструю волну. Задетые шары становятся полупрозрачными и безопасными для всех игроков на 1.2 → 2.4с. КД: 9.0 → 5.0с.' },
+      x: { name: 'Стоп-кадр', desc: 'Полностью останавливает ближайшие вражеские шары на месте на 0.8 → 1.8с (при касании они остаются смертельны). КД: 11.0 → 6.5с.' }
+    },
+    {
+      id: 7, code: '08', name: 'Эгида', role: 'Щиты / Парирование',
+      speed: 75, size: 100, fill: '#D6C7A9', outline: '#F6EEDF', style: 'aegis',
+      passive: { name: 'Запас прочности', desc: 'Автоматически генерирует щит на 1 смертельное касание (+0.6с неуязвимости при срабатывании). Перезарядка: 35.0 → 18.0с.' },
+      z: { name: 'Покров', desc: 'Вешает временный щит на 1 касание на ближайшего живого тиммейта (в Solo — на себя) на 2.5 → 4.5с. КД: 14.0 → 8.5с.' },
+      x: { name: 'Парирование', desc: 'Открывает окно 0.5 → 1.0с: при касании шар отлетает обратно, Эгида получает 0.8с неуязвимости, а КД срезается вдвое. КД: 9.0 → 5.0с.' }
+    },
+    {
+      id: 8, code: '09', name: 'Гравитон', role: 'Манипуляция траекториями',
+      speed: 98, size: 100, fill: '#6366F1', outline: '#B4B6FF', style: 'graviton',
+      passive: { name: 'Сгущение', desc: 'Шары, задетые Z или X, ещё 1.5 → 3.0с слегка притягиваются друг к другу, сбиваясь в плотные группы и освобождая коридоры.' },
+      z: { name: 'Стяжка', desc: 'Бросает вперёд гравитационную точку на 1.5 → 3.0с, притягивающую и удерживающую ближайшие шары вокруг себя. КД: 11.0 → 6.5с.' },
+      x: { name: 'Снос к бортам', desc: 'Резко прижимает ближайшие шары к верхнему и нижнему краю арены на 0.8 → 1.5с, пробивая проход по центру. КД: 10.0 → 6.0с.' }
+    },
+    {
+      id: 9, code: '10', name: 'Глитч', role: 'Максимальный рандом / Хаос',
+      speed: 100, size: 100, fill: '#4B5563', outline: '#E5E7EB', style: 'glitch',
+      passive: { name: 'Переброс', desc: 'В начале новой арены (кэшируется без абуза) роллит модификатор: +скорость, -размер, -КД или щит. С Lv3 без дебаффов, на Lv5 — 2 баффа.' },
+      z: { name: 'Мимикрия', desc: 'Мгновенно кастует случайную активную Z или X способность одного из остальных 9 героев на своём уровне Z. КД: 8.5 → 4.5с.' },
+      x: { name: 'Рулетка', desc: 'Событие хаоса: Джекпот, Тайм-фриз, Откат Z команде, Тролль-ролл или Пшик (КД 1.5с). Шанс плюса растёт с 50% до 85%. КД: 11.0 → 6.0с.' }
+    }
+  ];
+
+  const GLITCH_COLORS = ['#E5E7EB', '#B47B48', '#6EE7B7', '#7DD3FC', '#A78BFA', '#D6C7A9', '#6366F1'];
+
+  let previewCanvas = null;
+  let previewCtx = null;
+  let activeHero = HEROES[0];
+  let rafId = null;
+
+  function drawHeroPreview(timeSec) {
+    if (!previewCanvas || !previewCtx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = previewCanvas.clientWidth || 220;
+    const cssH = previewCanvas.clientHeight || 220;
+    if (previewCanvas.width !== Math.round(cssW * dpr) || previewCanvas.height !== Math.round(cssH * dpr)) {
+      previewCanvas.width = Math.round(cssW * dpr);
+      previewCanvas.height = Math.round(cssH * dpr);
+    }
+
+    const ctx = previewCtx;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const cx = cssW * 0.5;
+    const cy = cssH * 0.5;
+    const h = activeHero;
+    const baseR = 36 * (h.size / 100);
+
+    // Subtle measurement crosshair lines (1px dark minimalism)
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, 16); ctx.lineTo(cx, cssH - 16);
+    ctx.moveTo(16, cy); ctx.lineTo(cssW - 16, cy);
+    ctx.stroke();
+
+    let outlineCol = h.outline;
+    if (h.style === 'glitch') {
+      const idx = Math.floor(timeSec * 1.4) % GLITCH_COLORS.length;
+      outlineCol = GLITCH_COLORS[idx];
+    }
+
+    // Character-specific outer rings
+    if (h.style === 'vector') {
+      ctx.strokeStyle = 'rgba(229, 231, 235, 0.35)';
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i <= 3; i++) {
+        const off = i * 11 + Math.sin(timeSec * 3.2) * 2;
+        ctx.beginPath();
+        ctx.arc(cx - off, cy, baseR * (1 - i * 0.14), Math.PI * 0.68, Math.PI * 1.32);
+        ctx.stroke();
+      }
+    } else if (h.style === 'beacon') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(timeSec * 0.45);
+      ctx.strokeStyle = 'rgba(110, 231, 183, 0.52)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR * 1.52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (h.style === 'phantom') {
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR + 18, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (h.style === 'aegis') {
+      const pulse = 0.65 + 0.35 * Math.sin(timeSec * 2.4);
+      ctx.strokeStyle = `rgba(246, 238, 223, ${0.45 + 0.45 * pulse})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * 1.30, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (h.style === 'graviton') {
+      const orbitR = baseR * 1.48;
+      ctx.strokeStyle = 'rgba(180, 182, 255, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, orbitR, 0, Math.PI * 2);
+      ctx.stroke();
+      const ang = timeSec * 1.35;
+      ctx.fillStyle = '#C7C9FF';
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ang) * orbitR, cy + Math.sin(ang) * orbitR, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Core crisp circle
+    ctx.beginPath();
+    ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+    ctx.fillStyle = h.fill;
+    ctx.fill();
+    ctx.lineWidth = h.style === 'monolith' ? 3 : 1.8;
+    ctx.strokeStyle = outlineCol;
+    ctx.stroke();
+
+    // Inner details
+    if (h.style === 'prism') {
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR - 6, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(214, 242, 255, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    } else if (h.style === 'atom') {
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * 0.24, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+    } else if (h.style === 'impulse') {
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * 0.56, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(221, 209, 255, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function startPreviewLoop(canvas) {
+    previewCanvas = canvas;
+    previewCtx = canvas ? canvas.getContext('2d') : null;
+    if (rafId) cancelAnimationFrame(rafId);
+    function tick(ms) {
+      drawHeroPreview(ms * 0.001);
+      rafId = requestAnimationFrame(tick);
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  return {
+    HEROES,
+    setActiveHero(id) {
+      activeHero = HEROES.find(x => x.id === id) || HEROES[0];
+      return activeHero;
+    },
+    startPreviewLoop
+  };
+})();
+
+</script>
+  <script>
+// Full-Screen 60 FPS Live Minimalist Arena with Basic White Player Circle & GRAZE Mechanic
+window.GrazeArena = (() => {
+  const ORB_PALETTE = [
+    '#A8AEB8', '#C68B59', '#6CA6C8', '#9D82C4', '#5FB892', '#C9B374'
+  ];
+
+  let canvas = null;
+  let ctx = null;
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let enabled = true;
+  let activeTab = 'hub';
+  let rafId = null;
+  let lastTs = 0;
+
+  // Single basic white player circle (NO abilities, NO character swap on site)
+  const player = {
+    x: 0, y: 0,
+    targetX: 0, targetY: 0,
+    radius: 9,
+    grazeMargin: 24,
+    initialized: false,
+    shiftHeld: false,
+    hitFlash: 0,
+    grazeFlash: 0
+  };
+
+  let survivalTime = 0;
+  let grazeCount = 0;
+  const orbs = [];
+  const grazeLines = []; // { x1, y1, x2, y2, life, maxLife }
+  let onTelemetry = null;
+
+  function resize() {
+    if (!canvas) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    if (!player.initialized) {
+      player.x = width * 0.22;
+      player.y = height * 0.56;
+      player.targetX = player.x;
+      player.targetY = player.y;
+      player.initialized = true;
+    }
+    syncOrbCount();
+  }
+
+  function syncOrbCount() {
+    const desired = Math.max(12, Math.min(24, Math.round((width * height) / 72000)));
+    while (orbs.length < desired) {
+      const r = 8 + Math.random() * 11;
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 48 + Math.random() * 58;
+      // Spawn near edges so center starts clean
+      const edge = Math.floor(Math.random() * 4);
+      let ox = Math.random() * width;
+      let oy = Math.random() * height;
+      if (edge === 0) ox = r + 12;
+      else if (edge === 1) ox = width - r - 12;
+      else if (edge === 2) oy = 70 + r;
+      else oy = height - 60 - r;
+      orbs.push({
+        x: ox, y: oy,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        r,
+        color: ORB_PALETTE[orbs.length % ORB_PALETTE.length],
+        grazeCd: 0
+      });
+    }
+    if (orbs.length > desired) orbs.length = desired;
+  }
+
+  function update(dt) {
+    const padTop = 64;
+    const padBottom = 52;
+
+    if (enabled) {
+      survivalTime += dt;
+      if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt * 3.4);
+      if (player.grazeFlash > 0) player.grazeFlash = Math.max(0, player.grazeFlash - dt * 5.0);
+
+      // Smooth cursor follow (Shift slows tracking for precision micro-control)
+      const followRate = player.shiftHeld ? 5.2 : 14.5;
+      const alpha = Math.min(1, dt * followRate);
+      player.x += (player.targetX - player.x) * alpha;
+      player.y += (player.targetY - player.y) * alpha;
+      player.x = Math.max(player.radius + 4, Math.min(width - player.radius - 4, player.x));
+      player.y = Math.max(padTop + player.radius, Math.min(height - padBottom - player.radius, player.y));
+    }
+
+    // Center safe avoidance ellipse on HUB so orbs don't clutter headline & download button
+    const avoidCenter = (activeTab === 'hub');
+    const safeCx = width * 0.5;
+    const safeCy = height * 0.5;
+    const safeRx = Math.min(310, width * 0.34);
+    const safeRy = Math.min(165, height * 0.24);
+
+    for (let i = 0; i < orbs.length; i++) {
+      const o = orbs[i];
+      if (o.grazeCd > 0) o.grazeCd = Math.max(0, o.grazeCd - dt);
+
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+
+      if (o.x - o.r < 0) { o.x = o.r; o.vx = Math.abs(o.vx); }
+      else if (o.x + o.r > width) { o.x = width - o.r; o.vx = -Math.abs(o.vx); }
+      if (o.y - o.r < padTop) { o.y = padTop + o.r; o.vy = Math.abs(o.vy); }
+      else if (o.y + o.r > height - padBottom) { o.y = height - padBottom - o.r; o.vy = -Math.abs(o.vy); }
+
+      // Soft repulsion around central HUB text zone
+      if (avoidCenter && safeRx > 80 && safeRy > 60) {
+        const nx = (o.x - safeCx) / safeRx;
+        const ny = (o.y - safeCy) / safeRy;
+        const dSq = nx * nx + ny * ny;
+        if (dSq < 1.0 && dSq > 0.0001) {
+          const d = Math.sqrt(dSq);
+          const push = (1.0 - d) * 190 * dt;
+          o.vx += (nx / d) * push;
+          o.vy += (ny / d) * push;
+          const sp = Math.hypot(o.vx, o.vy);
+          const maxSp = 115;
+          if (sp > maxSp) { o.vx = (o.vx / sp) * maxSp; o.vy = (o.vy / sp) * maxSp; }
+        }
+      }
+
+      // Collision & GRAZE check (only when arena interactive mode is ON)
+      if (enabled) {
+        const dx = player.x - o.x;
+        const dy = player.y - o.y;
+        const dist = Math.hypot(dx, dy);
+        const coreDist = player.radius + o.r;
+
+        if (dist <= coreDist) {
+          // Clean subtle hit reset (no intrusive Game Over screen)
+          if (player.hitFlash <= 0.05) {
+            survivalTime = 0;
+            player.hitFlash = 1.0;
+            if (window.GrazeAudio) window.GrazeAudio.playHit();
+          }
+        } else if (dist <= coreDist + player.grazeMargin && o.grazeCd <= 0) {
+          o.grazeCd = 0.65;
+          grazeCount++;
+          player.grazeFlash = 1.0;
+          grazeLines.push({
+            x1: player.x, y1: player.y,
+            x2: o.x, y2: o.y,
+            life: 0.15, maxLife: 0.15
+          });
+          if (window.GrazeAudio) window.GrazeAudio.playGraze();
+        }
+      }
+    }
+
+    for (let i = grazeLines.length - 1; i >= 0; i--) {
+      grazeLines[i].life -= dt;
+      if (grazeLines[i].life <= 0) grazeLines.splice(i, 1);
+    }
+
+    if (onTelemetry) {
+      onTelemetry(survivalTime, grazeCount, player.shiftHeld);
+    }
+  }
+
+  function render() {
+    if (!ctx) return;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Pure deep matte dark background (#08080A) — ZERO grid, ZERO neon
+    ctx.fillStyle = '#08080A';
+    ctx.fillRect(0, 0, width, height);
+
+    // Dim orbs slightly when viewing dossier / dense tabs
+    const orbAlpha = (activeTab === 'hub') ? 0.82 : 0.28;
+
+    // 1. Enemy orbs
+    for (let i = 0; i < orbs.length; i++) {
+      const o = orbs[i];
+      ctx.globalAlpha = orbAlpha;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#111116';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = o.color;
+      ctx.stroke();
+
+      // Subtle inner dot for crisp geometric identity
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, Math.max(1.8, o.r * 0.18), 0, Math.PI * 2);
+      ctx.fillStyle = o.color;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 2. GRAZE 0.15s razor-thin white connection lines
+    for (let i = 0; i < grazeLines.length; i++) {
+      const g = grazeLines[i];
+      const a = Math.max(0, g.life / g.maxLife);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${a.toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(g.x1, g.y1);
+      ctx.lineTo(g.x2, g.y2);
+      ctx.stroke();
+    }
+
+    // 3. Basic white player circle (when Arena is ON)
+    if (enabled) {
+      // Shift outer graze ring
+      if (player.shiftHeld || player.grazeFlash > 0.05) {
+        const ringAlpha = player.shiftHeld ? 0.42 : (player.grazeFlash * 0.55);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${ringAlpha.toFixed(3)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius + player.grazeMargin, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Hit outline flash (clean, brief, non-intrusive)
+      if (player.hitFlash > 0.01) {
+        const hr = player.radius + (1 - player.hitFlash) * 26;
+        ctx.strokeStyle = `rgba(217, 83, 95, ${player.hitFlash.toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, hr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Pure crisp white player circle (100% hitbox == visual)
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+      ctx.fillStyle = player.hitFlash > 0.35 ? '#D9535F' : '#F4F5F8';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) * 0.001));
+    lastTs = ts;
+    update(dt);
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function init(canvasEl, telemetryCb) {
+    canvas = canvasEl;
+    ctx = canvas.getContext('2d');
+    onTelemetry = telemetryCb;
+    resize();
+
+    window.addEventListener('resize', resize);
+    window.addEventListener('mousemove', (e) => {
+      player.targetX = e.clientX;
+      player.targetY = e.clientY;
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) {
+        player.targetX = e.touches[0].clientX;
+        player.targetY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Shift') player.shiftHeld = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'Shift') player.shiftHeld = false;
+    });
+
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  return {
+    init,
+    setTab(tab) { activeTab = tab; },
+    isEnabled() { return enabled; },
+    toggle() {
+      enabled = !enabled;
+      return enabled;
+    }
+  };
+})();
+
+</script>
+  <script>
+// GRAZE Zero-Scroll App Controller: Navigation, version.json loader, Magnetic CTA, Dossier & Interactive Previews
+(() => {
+  const FALLBACK_VERSION = {
+    version: 'v1.0.0',
+    release_date: '2026-12-04',
+    platform: 'Windows x64 · Java 21',
+    file_size: '24.8 MB',
+    download_url: 'https://github.com/your-username/graze/releases/latest/download/GRAZE-v1.0.0-win64.zip',
+    releases_url: 'https://github.com/your-username/graze/releases',
+    changelog: [
+      {
+        version: 'v1.0.0',
+        date: '2026-12-04',
+        tag: 'RELEASE',
+        title: 'Система 10 персонажей, прокачка и строгий минимализм',
+        changes: [
+          { type: 'NEW', text: 'Добавлено 10 уникальных персонажей (Вектор, Монолит, Маяк, Фантом, Призма, Атом, Импульс, Эгида, Гравитон, Глитч) со своими пассивками и способностями Z / X.' },
+          { type: 'NEW', text: 'Линейная прокачка 1→5 без энергии: +1 очко за каждую новую арену со строгим анти-дюпом (maxArenaReached) и правилом «КД тикает после окончания действия».' },
+          { type: 'NEW', text: '5 переназначаемых слотов под способности в настройках управления и компактный нижний HUD прокачки на клавиши 1–4.' },
+          { type: 'SYS', text: 'Полный отказ от жидкой физики капель: все игроки — идеально чёткие геометрические круги со 100% совпадением визуала и хитбокса.' }
+        ]
+      },
+      {
+        version: 'v0.9.5',
+        date: '2026-11-26',
+        tag: 'BETA',
+        title: '10 локаций, локальные профили и Radmin VPN',
+        changes: [
+          { type: 'NEW', text: 'Добавлено 10 уникальных карт со своими механиками: от Обсидианового пути и Затмения до Стеклянного лабиринта и Бездны.' },
+          { type: 'NEW', text: 'Интерактивная комната голосования за карту в лобби с 3-секундной рулеткой при ничьей.' },
+          { type: 'NEW', text: 'Локальные профили при запуске (profiles.json), рекорды по каждой карте и достижения.' },
+          { type: 'FIX', text: 'Автоматический поиск всех сетевых интерфейсов (включая 26.x.x.x Radmin VPN) и копирование IP в один клик.' }
+        ]
+      },
+      {
+        version: 'v0.9.0',
+        date: '2026-11-18',
+        tag: 'ALPHA',
+        title: 'Механика GRAZE, Practice Mode и 8-bit звук',
+        changes: [
+          { type: 'NEW', text: 'Эффект близкого пролёта (Near Miss / Graze) с микро-вспышкой и счётчиком в HUD.' },
+          { type: 'NEW', text: 'Режим тренировки (Practice Mode) с переключением арен на [ и ], скрытие системного курсора и 6 стилей кастомного курсора.' },
+          { type: 'SYS', text: 'Процедурный 8-bit синтезатор звуков и 8 чистых тем интерфейса без градиентов.' }
+        ]
+      }
+    ]
+  };
+
+  const ARENAS = [
+    { name: 'Обсидиановый путь', meta: '50 арен · Средняя' },
+    { name: 'Ледяная гладь', meta: '25 арен · Инерция' },
+    { name: 'Штормовой поток', meta: '25 арен · Порывы ветра' },
+    { name: 'Затмение', meta: '20 арен · Круг света' },
+    { name: 'Стеклянный лабиринт', meta: '25 арен · Стены-барьеры' },
+    { name: 'Ускоритель', meta: '20 арен · Буст-панели' },
+    { name: 'Грави-разлом', meta: '25 арен · Притяжение' },
+    { name: 'Узкий коридор', meta: '15 арен · Хардкор' },
+    { name: 'Блиц', meta: '15 арен · +20% скор.' },
+    { name: 'Бездна', meta: '30 арен · Экстрим' }
+  ];
+
+  let activeTab = 'hub';
+  let selectedCharId = 0;
+  let versionData = FALLBACK_VERSION;
+  let selectedReleaseIdx = 0;
+  let toastTimer = null;
+
+  // Interactive Upgrade Demo State (Features tab)
+  let demoPoints = 4;
+  const demoLevels = [1, 1, 1, 1];
+  const DEMO_NAMES = ['СКОРОСТЬ', 'Z', 'X', 'ПАССИВ'];
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-shown');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('is-shown'), 2400);
+  }
+
+  function switchTab(tab) {
+    if (activeTab === tab) return;
+    activeTab = tab;
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.tab === tab);
+    });
+    document.querySelectorAll('.view').forEach(v => {
+      v.classList.toggle('is-active', v.dataset.view === tab);
+    });
+    if (window.GrazeArena) window.GrazeArena.setTab(tab);
+    if (window.GrazeAudio) window.GrazeAudio.playTab();
+  }
+
+  function setupNavigation() {
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    const brandBtn = document.getElementById('brand-btn');
+    if (brandBtn) brandBtn.addEventListener('click', () => switchTab('hub'));
+    const whatsNew = document.getElementById('whats-new-btn');
+    if (whatsNew) whatsNew.addEventListener('click', () => switchTab('changelog'));
+    const verBadge = document.getElementById('version-badge');
+    if (verBadge) verBadge.addEventListener('click', () => switchTab('changelog'));
+
+    // SFX toggle (OFF by default)
+    const sfxBtn = document.getElementById('sfx-toggle');
+    const sfxState = document.getElementById('sfx-state');
+    if (sfxBtn && sfxState) {
+      sfxBtn.addEventListener('click', () => {
+        const on = window.GrazeAudio.toggle();
+        sfxState.textContent = on ? 'ON' : 'OFF';
+        sfxBtn.setAttribute('aria-pressed', String(on));
+        showToast(on ? 'Микро-звуки включены' : 'Звук отключён');
+      });
+    }
+
+    // Arena toggle
+    const arenaBtn = document.getElementById('arena-toggle');
+    const arenaState = document.getElementById('arena-state');
+    const telemetry = document.getElementById('hud-telemetry');
+    if (arenaBtn && arenaState) {
+      arenaBtn.addEventListener('click', () => {
+        const on = window.GrazeArena.toggle();
+        arenaState.textContent = on ? 'ON' : 'OFF';
+        arenaBtn.setAttribute('aria-pressed', String(on));
+        if (telemetry) telemetry.style.opacity = on ? '1' : '0.35';
+        if (window.GrazeAudio) window.GrazeAudio.playClick();
+      });
+    }
+  }
+
+  function setupMagneticButton() {
+    const wrap = document.getElementById('magnetic-wrap');
+    const btn = document.getElementById('hub-download-btn');
+    if (!wrap || !btn) return;
+
+    wrap.addEventListener('mousemove', (e) => {
+      const rect = btn.getBoundingClientRect();
+      const dx = (e.clientX - (rect.left + rect.width * 0.5)) * 0.24;
+      const dy = (e.clientY - (rect.top + rect.height * 0.5)) * 0.28;
+      btn.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    });
+
+    wrap.addEventListener('mouseleave', () => {
+      btn.style.transform = 'translate(0px, 0px)';
+    });
+
+    btn.addEventListener('click', () => {
+      if (window.GrazeAudio) window.GrazeAudio.playClick();
+      showToast(`Загрузка GRAZE ${versionData.version} (${versionData.file_size})`);
+    });
+  }
+
+  function buildCharactersArchive() {
+    const list = document.getElementById('chars-list');
+    if (!list || !window.GrazeCharacters) return;
+    list.innerHTML = '';
+
+    window.GrazeCharacters.HEROES.forEach(h => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'char-item' + (h.id === selectedCharId ? ' is-active' : '');
+      btn.setAttribute('role', 'tab');
+      btn.innerHTML = `
+        <span class="char-num">${h.code}</span>
+        <span class="char-dot" style="background:${h.fill};border-color:${h.outline}"></span>
+        <span class="char-item-name">${h.name}</span>
+        <span class="char-item-spd">${h.speed}%</span>
+      `;
+      btn.addEventListener('click', () => selectCharacter(h.id));
+      list.appendChild(btn);
+    });
+
+    window.GrazeCharacters.startPreviewLoop(document.getElementById('hero-preview-canvas'));
+    selectCharacter(0, true);
+
+    window.addEventListener('keydown', (e) => {
+      if (activeTab !== 'characters') return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectCharacter((selectedCharId + 1) % 10);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectCharacter((selectedCharId + 9) % 10);
+      }
+    });
+  }
+
+  function selectCharacter(id, silent) {
+    selectedCharId = id;
+    const h = window.GrazeCharacters.setActiveHero(id);
+    document.querySelectorAll('.char-item').forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === id);
+    });
+
+    document.getElementById('dossier-code').textContent = `UNIT ${h.code} / 10`;
+    document.getElementById('dossier-role').textContent = h.role;
+    document.getElementById('dossier-name').textContent = h.name;
+    document.getElementById('stat-speed-val').textContent = `${h.speed}%`;
+    document.getElementById('stat-size-val').textContent = `${h.size}%`;
+    // Scale 75..105% visually clean onto 0..100% bar
+    document.getElementById('stat-speed-bar').style.width = `${Math.min(100, Math.round((h.speed / 115) * 100))}%`;
+    document.getElementById('stat-size-bar').style.width = `${Math.min(100, Math.round((h.size / 115) * 100))}%`;
+
+    document.getElementById('abil-passive-name').textContent = h.passive.name;
+    document.getElementById('abil-passive-desc').textContent = h.passive.desc;
+    document.getElementById('abil-z-name').textContent = h.z.name;
+    document.getElementById('abil-z-desc').textContent = h.z.desc;
+    document.getElementById('abil-x-name').textContent = h.x.name;
+    document.getElementById('abil-x-desc').textContent = h.x.desc;
+
+    if (!silent && window.GrazeAudio) window.GrazeAudio.playClick();
+  }
+
+  function buildCoopScreen() {
+    const grid = document.getElementById('arena-list-grid');
+    if (grid) {
+      grid.innerHTML = ARENAS.map((a, i) => `
+        <div class="arena-chip">
+          <div class="arena-chip-name">${String(i + 1).padStart(2, '0')} · ${a.name}</div>
+          <div class="arena-chip-meta">${a.meta}</div>
+        </div>
+      `).join('');
+    }
+    renderUpgradeDemo();
+    const resetBtn = document.getElementById('demo-reset-btn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        demoPoints = 4;
+        for (let i = 0; i < 4; i++) demoLevels[i] = 1;
+        renderUpgradeDemo();
+        if (window.GrazeAudio) window.GrazeAudio.playClick();
+      });
+    }
+  }
+
+  function renderUpgradeDemo() {
+    const slots = document.getElementById('demo-slots');
+    const ptsEl = document.getElementById('demo-pts');
+    if (!slots || !ptsEl) return;
+    ptsEl.textContent = `ОЧКОВ: ${demoPoints}`;
+    slots.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const lv = demoLevels[i];
+      const pips = '●'.repeat(lv) + '○'.repeat(5 - lv);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'up-slot';
+      btn.innerHTML = `
+        <div class="up-slot-name">[${i + 1}] ${DEMO_NAMES[i]}</div>
+        <div class="up-slot-pips">${pips}</div>
+      `;
+      btn.addEventListener('click', () => {
+        if (demoPoints > 0 && demoLevels[i] < 5) {
+          demoLevels[i]++;
+          demoPoints--;
+          renderUpgradeDemo();
+          if (window.GrazeAudio) window.GrazeAudio.playClick();
+        }
+      });
+      slots.appendChild(btn);
+    }
+  }
+
+  function applyVersionData(data) {
+    versionData = data || FALLBACK_VERSION;
+    const ver = versionData.version || 'v1.0.0';
+    const meta = `${versionData.platform || 'Windows x64'} · ${versionData.file_size || ''}`;
+
+    document.getElementById('nav-version').textContent = ver;
+    document.getElementById('dl-version').textContent = ver;
+    document.getElementById('dl-meta').textContent = meta;
+    document.getElementById('cl-latest-ver').textContent = ver;
+    document.getElementById('cl-latest-meta').textContent = `${versionData.release_date || ''} · ${meta}`;
+
+    const dlUrl = versionData.download_url || '#';
+    const relUrl = versionData.releases_url || dlUrl;
+    document.getElementById('hub-download-btn').href = dlUrl;
+    document.getElementById('cl-download-btn').href = dlUrl;
+    document.getElementById('cl-releases-btn').href = relUrl;
+
+    renderChangelog();
+  }
+
+  function renderChangelog() {
+    const listEl = document.getElementById('cl-version-list');
+    const detEl = document.getElementById('cl-details');
+    const entries = versionData.changelog || [];
+    if (!listEl || !detEl || !entries.length) return;
+
+    listEl.innerHTML = '';
+    entries.forEach((rel, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cl-ver-btn' + (idx === selectedReleaseIdx ? ' is-active' : '');
+      btn.innerHTML = `
+        <div class="cl-ver-top"><span>${rel.version}</span><span>${rel.tag || ''}</span></div>
+        <div class="cl-ver-date">${rel.date || ''}</div>
+      `;
+      btn.addEventListener('click', () => {
+        selectedReleaseIdx = idx;
+        renderChangelog();
+        if (window.GrazeAudio) window.GrazeAudio.playClick();
+      });
+      listEl.appendChild(btn);
+    });
+
+    const cur = entries[selectedReleaseIdx] || entries[0];
+    detEl.innerHTML = `
+      <div class="section-kicker">${cur.version} · ${cur.date || ''} · ${cur.tag || ''}</div>
+      <h3 class="cl-detail-title">${cur.title || ''}</h3>
+      <ul class="cl-list">
+        ${(cur.changes || []).map(c => `
+          <li class="cl-item">
+            <span class="cl-tag">${c.type || 'UPD'}</span>
+            <span>${c.text || ''}</span>
+          </li>
+        `).join('')}
+      </ul>
+    `;
+  }
+
+  function loadVersionJson() {
+    applyVersionData(FALLBACK_VERSION);
+    try {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        fetch('./version.json', { cache: 'no-store' })
+          .then(r => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+          .then(data => { if (data && data.version) applyVersionData(data); })
+          .catch(() => { /* fallback already active */ });
+      }
+    } catch (_) {
+      /* fallback already active */
+    }
+  }
+
+  function formatTime(sec) {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `${String(mins).padStart(2, '0')}:${rem < 10 ? '0' : ''}${rem.toFixed(1)}`;
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    setupNavigation();
+    setupMagneticButton();
+    buildCharactersArchive();
+    buildCoopScreen();
+    loadVersionJson();
+
+    const timeEl = document.getElementById('hud-time');
+    const grazeEl = document.getElementById('hud-graze');
+    const shiftWrap = document.getElementById('hud-shift-ind');
+    const shiftVal = document.getElementById('hud-shift-val');
+
+    window.GrazeArena.init(document.getElementById('arena-canvas'), (t, g, shiftOn) => {
+      if (timeEl) timeEl.textContent = formatTime(t);
+      if (grazeEl) grazeEl.textContent = String(g);
+      if (shiftWrap && shiftVal) {
+        shiftWrap.classList.toggle('is-on', shiftOn);
+        shiftVal.textContent = shiftOn ? 'PRECISION' : 'OFF';
+      }
+    });
+  });
+})();
+
+</script>
+</body>
+</html>
